@@ -44,6 +44,13 @@ void cui__close_all_popups(cui_ctx *ui) {
     for (int i = 0; i < ui->popup_count; i++) ui->popups[i].open = false;
 }
 
+/** Closes every popup for the app. Between frames nothing else would ask for the frame that
+ * takes an open one off the screen. */
+void cui_close_popups(cui_ctx *ui) {
+    for (int i = 0; i < ui->popup_count; i++) if (ui->popups[i].open) cui_request_redraw(ui);
+    cui__close_all_popups(ui);
+}
+
 static bool cui__popup_is_topmost(cui_ctx *ui, cui_popup *me) {
     for (int i = 0; i < ui->popup_count; i++) {
         cui_popup *p = &ui->popups[i];

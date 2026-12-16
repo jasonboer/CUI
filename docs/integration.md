@@ -54,6 +54,8 @@ An idle CUI app costs nothing: with no input and nothing animating, `cui_needs_r
 | `cui_input_text(ui, utf8)` | Typed characters after keyboard layout and IME processing |
 | `cui_input_focus(ui, focused)` | Window focus changes |
 
+Input the host keeps to itself cannot close an open menu the way a press outside it does: a click on a part of the window that another library draws, or a shortcut the host handles first. Call `cui_close_popups(ui)` for such input. It closes every open menu, popover, select list and picker, as choosing a menu item does, leaves dialogs and sheets as they are, and can be called between frames.
+
 ### Component input
 
 `cui_set_input_hook` delivers events synchronously before CUI batches them.

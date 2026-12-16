@@ -6207,6 +6207,112 @@ static void test_chrome(void) {
 }
 
 typedef struct {
+    int menu_built, dropdown_built;   /* how often the block of each menu ran */
+    int chosen;
+    bool open_note, close_first, dialog;
+    cui_id body, actions;
+} close_popups_ctx;
+
+/** A menu bar, a dropdown menu and a popover, which cui_close_popups closes, and a dialog, which it leaves. */
+static void build_close_popups(cui_ctx *ui, void *u) {
+    close_popups_ctx *c = u;
+    if (c->close_first) { cui_close_popups(ui); c->close_first = false; }   /* as for a shortcut, before anything is built */
+    cui_column(ui, .width = CUI_FILL, .height = CUI_FILL) {
+        cui_menu_bar(ui, "bar") {
+            cui_menu_bar_menu(ui, "File") {
+                c->menu_built++;
+                if (cui_menu_item(ui, "New")) c->chosen = 1;
+            }
+        }
+        cui_column(ui, .pad = 20, .gap = 12) {
+            cui_button(ui, "Body");
+            c->body = cui_last_id(ui);
+            cui_menu(ui, "Actions") {
+                c->dropdown_built++;
+                cui_menu_item(ui, "First");
+            }
+            c->actions = cui_last_id(ui);
+            if (c->open_note) { cui_popover_open(ui, "note"); c->open_note = false; }
+            cui_popover(ui, "note") cui_label(ui, "Note");
+        }
+        cui_dialog(ui, "Settings", &c->dialog) cui_label(ui, "Dialog");
+    }
+}
+
+/** cui_close_popups closes the menus and popovers that input CUI was not given would leave open. */
+static void test_close_popups(void) {
+    printf("overlays: cui_close_popups closes every menu and popover, and no dialog\n");
+    cui_ctx *ui = new_ctx();
+    close_popups_ctx c = { 0 };
+    run(ui, build_close_popups, &c, 4);
+    cui_rect file = rect_of(ui, scoped_id(ui, "bar", "File")), actions = rect_of(ui, c.actions);
+    CHECK(file.w > 0 && actions.w > 0);
+    /* with nothing open it asks for no frame */
+    CHECK(!cui_needs_redraw(ui));
+    cui_close_popups(ui);
+    CHECK(!cui_needs_redraw(ui));
+
+    /* a menu of the bar and a popover the app opened over it, closed between two frames, as a
+     * host does for a press it kept to itself */
+    click_at(ui, build_close_popups, &c, file.x + 5, file.y + 5);
+    c.open_note = true;
+    run(ui, build_close_popups, &c, 4);
+    c.menu_built = 0;
+    run(ui, build_close_popups, &c, 1);
+    CHECK(c.menu_built == 1 && cui_popover_is_open(ui, "note"));
+    CHECK(!cui_needs_redraw(ui));
+    cui_close_popups(ui);
+    CHECK(cui_needs_redraw(ui));   /* the frame that takes them off the screen */
+    run(ui, build_close_popups, &c, 3);
+    c.menu_built = 0;
+    run(ui, build_close_popups, &c, 1);
+    CHECK(c.menu_built == 0 && !cui_popover_is_open(ui, "note"));
+
+    /* a menu opened with the keys: the keyboard goes back to the control the bar took it from,
+     * and the bar opens and chooses as before */
+    cui_focus_id(ui, c.body);
+    run(ui, build_close_popups, &c, 2);
+    CHECK(cui_focused_id(ui) == c.body);
+    cui_input_key(ui, CUI_KEY_NONE, true, CUI_MOD_ALT);
+    run(ui, build_close_popups, &c, 1);
+    key(ui, build_close_popups, &c, CUI_KEY_F, CUI_MOD_ALT);
+    cui_input_key(ui, CUI_KEY_NONE, false, 0);
+    run(ui, build_close_popups, &c, 1);
+    c.menu_built = 0;
+    run(ui, build_close_popups, &c, 1);
+    CHECK(c.menu_built == 1 && cui_focused_id(ui) == 0);
+    cui_close_popups(ui);
+    run(ui, build_close_popups, &c, 3);
+    CHECK(cui_focused_id(ui) == c.body);
+    key(ui, build_close_popups, &c, CUI_KEY_F10, 0);
+    key(ui, build_close_popups, &c, CUI_KEY_ENTER, 0);
+    run(ui, build_close_popups, &c, 1);
+    key(ui, build_close_popups, &c, CUI_KEY_ENTER, 0);
+    CHECK(c.chosen == 1);
+    run(ui, build_close_popups, &c, 3);
+
+    /* a dropdown menu, closed from the frame function before the menu is built */
+    click_at(ui, build_close_popups, &c, actions.x + 10, actions.y + 10);
+    run(ui, build_close_popups, &c, 2);
+    c.dropdown_built = 0;
+    run(ui, build_close_popups, &c, 1);
+    CHECK(c.dropdown_built == 1);
+    c.close_first = true;
+    run(ui, build_close_popups, &c, 3);
+    c.dropdown_built = 0;
+    run(ui, build_close_popups, &c, 1);
+    CHECK(c.dropdown_built == 0);
+
+    /* a dialog is the app's to close */
+    c.dialog = true;
+    run(ui, build_close_popups, &c, 3);
+    cui_close_popups(ui);
+    run(ui, build_close_popups, &c, 3);
+    CHECK(c.dialog);
+    cui_destroy(ui);
+}
+
+typedef struct {
     bool custom, maximized, resizable, sidebar, dialog;
     int pressed[4], tool;
     cui_id tool_id, body_id;
@@ -14343,6 +14449,7 @@ int main(void) {
     test_reorder();
     test_reorder_shrink();
     test_chrome();
+    test_close_popups();
     test_title_bar();
     test_dock();
     test_virtual_list();

@@ -897,6 +897,11 @@ CUI_API void cui_popover_open(cui_ctx *ui, const char *id);
 CUI_API void cui_popover_close(cui_ctx *ui, const char *id);
 CUI_API void cui_popover_toggle(cui_ctx *ui, const char *id);
 CUI_API bool cui_popover_is_open(cui_ctx *ui, const char *id);
+/* Closes every open menu, popover, select list and picker, as choosing a menu item does;
+ * dialogs, sheets and toasts stay. For input CUI is not given, such as a press on a part
+ * of the window the app draws by other means, which would leave a menu open over it.
+ * Works between frames too, and asks for a frame when something was open. */
+CUI_API void cui_close_popups(cui_ctx *ui);
 
 /* Dropdown menu: a button that opens a menu. Items return true when chosen. */
 typedef struct cui_menu_opts {

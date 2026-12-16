@@ -6,6 +6,7 @@ What changed in CUI, newest first. Every component mentioned here runs live in t
 
 ### Added
 
+- `cui_close_popups(ui)` closes every open menu, popover, select list and picker at once, as choosing a menu item does, and leaves dialogs and sheets as they are. It is for input CUI is not given: a host that draws part of its window by other means, or handles a press or a shortcut itself, calls it so that no menu stays open over that. See [Input reference](docs/integration.md#input-reference).
 - `cui_image_load_memory(ui, data, size, &w, &h)` makes a texture from the bytes of a PNG or JPEG file in memory, as `cui_image_load` does from a path, so an app that downloaded an image doesn't have to write it to disk first. It reads the formats `cui_image_load` reads and returns 0 when the bytes aren't one of them. See [Image](docs/components.md#image) ([#196](https://github.com/yappologistic/CUI/pull/196)).
 - `cui_app_set_live_frame(app, frame, user)` gives the loop form the smooth live resizing of the callback form: while the user drags the window's edge on Windows and macOS, CUI calls `frame` to draw each new size instead of stretching the last frame. See [Two ways to run](docs/apps.md#two-ways-to-run).
 - An app can call `cui_app_set_intercept_close(app, true)` to ask before closing. Read the request with `cui_app_close_requested(app)` and close with `cui_app_quit(app)`. See [Asking before it closes](docs/apps.md#asking-before-it-closes).
